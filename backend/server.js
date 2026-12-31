@@ -4,11 +4,13 @@ const cors = require("cors");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const db = require("./config/db");
+const path = require("path");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "..", "frontend")));
 
 // Middleware - Verify JWT Token
 function verifyToken(req, res, next) {
@@ -188,7 +190,9 @@ app.post("/api/pets",
                 size,
                 description,
                 health_info,
-                vaccination_status
+                vaccination_status,
+                image_url,
+                status
             } = req.body;
 
             // 1. Check required fields
@@ -241,7 +245,8 @@ app.post("/api/pets",
                 breed,
                 description,
                 health_info,
-                vaccination_status
+                vaccination_status,
+                image_url
             };
 
             for (const [field, value] of Object.entries(textFields)) {
@@ -270,8 +275,8 @@ app.post("/api/pets",
             const [result] = await db.query(
                 `INSERT INTO pets
                 (name, species, breed, age, gender, size,
-                description, health_info, vaccination_status, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                description, health_info, vaccination_status, image_url, status, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     name.trim(),
                     species.trim(),
@@ -282,6 +287,8 @@ app.post("/api/pets",
                     description ?? null,
                     health_info ?? null,
                     vaccination_status ?? null,
+                    image_url ?? null,
+                    status && ["available", "pending", "adopted"].includes(status) ? status : "available",
                     created_by
                 ]
             );
@@ -913,6 +920,7 @@ app.post("/api/register", async (req, res) => {
 app.post("/api/login", async (req, res) => {
     try {
         const { email, password } = req.body;
+        const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : email;
 
         // Check required fields
         if (!email || !password) {
@@ -924,7 +932,7 @@ app.post("/api/login", async (req, res) => {
         // Find user by email
         const [users] = await db.query(
             "SELECT * FROM users WHERE email = ?",
-            [email]
+            [cleanEmail]
         );
 
         if (users.length === 0) {
